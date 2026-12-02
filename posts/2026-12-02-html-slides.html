@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The second deck is why I made an HTML slides skill - manshuverma.com</title>
+  <meta name="description" content="A five-slide workshop, a terminal you can replay, and a recipe you can take into your next presentation.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..800;1,6..72,400..500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/base.css">
+</head>
+<body>
+  <header class="site-header">
+    <nav>
+      <a href="../index.html">Home</a>
+      <a href="../about.html">About</a>
+    </nav>
+  </header>
+
+  <main class="article">
+    <article>
+      <header class="article__head">
+        <span class="kicker">Technology</span>
+        <h1 class="article__title">The second deck is why I made an HTML slides skill</h1>
+        <p class="article__dek">A five-slide workshop, a terminal you can replay, and a recipe you can take into your next presentation.</p>
+      </header>
+      <div class="article__meta">
+        <span>By <strong>Manshu Verma</strong></span>
+        <span aria-hidden="true">·</span>
+        <time datetime="2026-12-02">December 2, 2026</time>
+      </div>
+
+      <div class="prose">
+        <p>You can ask Claude to make an HTML presentation in one sentence. The question I kept coming back to was what I would have to say the <em>second</em> time. Would I have to explain again how the arrow keys should work, how big the type should be, or how to send someone straight to slide three?</p>
+        <p>I made <code>html-slides</code> to keep those decisions. It’s a small set of instructions, templates and examples that a coding agent can read while it builds a deck. I still write the brief and decide what deserves a slide. The skill gives the agent a working starting point for the parts I want to reuse.</p>
+        <p><a href="https://manshuv.github.io/html-slides/">Play the five-slide workshop →</a></p>
+        <h2>One click taught me what to save</h2>
+        <p>On the first version of the comparison slide, a button flipped all three cards at once. Try presenting that way. You want to talk about the first idea, but the audience is already reading the answer on the third card. I took the button away. Now I can click “Brand,” talk through what changes when I reuse a theme, and leave “Revision” and “Sharing” face down until I need them. <a href="https://manshuv.github.io/html-slides/#revision">Try the cards yourself.</a></p>
+        <p>That small edit became a recipe. The next time I ask for flip cards, each card gets its own state, a second click turns it back, and clicking it keeps me on the same slide. The same button works with Enter or Space. Those are a lot of details to remember to put in a prompt.</p>
+        <p>The workshop also has a simulated terminal that types “Make a presentation for me,” a newspaper clipping with a second headline, and a process diagram with raised gray pills that turn orange on hover. I used an Hermès-inspired palette for the example. You can give the agent your own brand guide. <a href="https://manshuv.github.io/html-slides/#terminal">Replay the terminal demo.</a></p>
+        <h2>Try it with one slide</h2>
+        <p>To install the skill for Claude Code, run this in your terminal:</p>
+        <pre style="white-space:pre-wrap;overflow-wrap:anywhere"><code>git clone https://github.com/manshuv/html-slides.git ~/.claude/skills/html-slides</code></pre>
+        <p>Then open Claude Code in the folder where you want your slide and give it a brief. Here’s one I’d use:</p>
+        <blockquote>Use the html-slides skill to make one slide for a team learning to review a first draft. Give me three cards labeled Audience, Evidence and Next step. On the back of each, put one question a reviewer should ask. Save it as index.html.</blockquote>
+        <p>Open the file in your browser and try presenting it out loud. I’d change the questions before spending time on the shadows. If you use another coding agent, point it to <code>SKILL.md</code> in the downloaded repository. <a href="https://github.com/manshuv/html-slides">Get the skill and templates on GitHub.</a></p>
+        <p>When the deck is ready, the skill also knows how to publish it from your GitHub project. Ask <code>/html-slides publish index.html to GitHub Pages and give me the presentation link.</code> Then go to the slide you want someone to see and copy its address. That’s how the link above takes you straight to the cards.</p>
+      </div>
+    </article>
+
+    <div class="article__foot"><a href="../index.html">← Back to the latest</a></div>
+  </main>
+
+  <footer class="site-footer">
+    &copy; 2026 Manshu Verma
+  </footer>
+</body>
+</html>
