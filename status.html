@@ -28,7 +28,7 @@ small,.note,.legend,output{font-size:13px;color:var(--ink-3);line-height:1.5}
 button{border:none;background:none;padding:2px;cursor:pointer}
 i{display:block;border-radius:2px;height:16px;background:#e8eaed}
 .exceeded{background:#009156}.met{background:#62d84e}.partial{background:#fca822}.missed{background:#fc7786}
-.blank{background:white;border:1px solid #aaa}.zero{background:#dce4f7}
+.open{background:#f5f5f4}.blank{background:white;border:1px solid #aaa}.zero{background:#dce4f7}
 .now i,button:hover i,button:focus-visible i{outline:1px solid var(--ink);outline-offset:1px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 17px;font-size:12px}
 .legend span{display:flex;align-items:center;gap:6px}.legend i{width:12px;height:12px}
@@ -102,6 +102,7 @@ function calendar(year){
  }
  return weeks;
 }
+function quantity(n,unit){return n+' '+(n===1?unit.replace(/s$/,''):unit)}
 function grade(v,t){
  return v>t?'exceeded':v===t?'met':v>0?'partial':'missed';
 }
@@ -141,7 +142,7 @@ function build(year,log,goals){
    if(value!==null&&(!Number.isInteger(value)||value<0||id==='Oura'&&value>7))throw Error('Invalid count');
    const other=id==='YouTube'&&value?Number(row[head.indexOf('Other month')]||0):0;
    const adjacent=new Date(w.start).getUTCMonth()!==w.m?-1:1;
-   if(other&&new Date(w.start).getUTCMonth()===new Date(w.end-day).getUTCMonth()||!Number.isInteger(other)||other<0||other>value)throw Error('Invalid split');
+   if((other&&new Date(w.start).getUTCMonth()===new Date(w.end-day).getUTCMonth())||!Number.isInteger(other)||other<0||other>value)throw Error('Invalid split');
    const state=!active?'inactive':w.start>today?'future':value===null?'blank':monthly?(value?'met':'zero'):grade(value,target);
    return {...w,target,value,other,adjacent,state};
   });
@@ -150,14 +151,14 @@ function build(year,log,goals){
    const target=parts[0]?.target||0;
    const value=sum(parts.map(w=>w.value-w.other))+sum(weekly.filter(w=>w.m+w.adjacent===m).map(w=>w.other));
    const missing=parts.some(w=>w.value===null);
-   const state=!target?'inactive':mo.start>today?'future':value>=target?grade(value,target):missing?'blank':today<mo.end?'open':grade(value,target);
+   const state=!target?'inactive':mo.start>today?'future':value>=target?grade(value,target):today<mo.end?'open':missing?'blank':grade(value,target);
    return {...mo,value,target,state,parts};
   });
   const scored=monthly?periods:weekly;
   const complete=scored.filter(p=>p.end<=today&&p.state!=='blank'&&p.target);
   const wins=complete.filter(p=>p.value>=p.target).length;
   const total=sum((monthly?periods:weekly).map(w=>w.value));
-  const current=weekly.filter(w=>w.start<=today).at(-1)||weekly.find(w=>w.target);
+  const current=weekly.filter(w=>w.start<=today&&w.target).at(-1)||weekly.find(w=>w.target);
   activities.push({id:escapeText(id),name,unit,monthly,weekly,periods,total,wins,count:complete.length,
     goal:monthly?sum(periods.map(p=>p.target)):current.target,records:streak(scored)});
  }
@@ -169,14 +170,14 @@ function render(year,log,goals){
  const current=weeks.find(w=>w.start<=today&&today<w.end);
  $('period').textContent=year+' · '+(current?'Week '+Number(current.n.slice(1))+' of '+weeks.length:today<weeks[0].start?'Week 1 begins '+date(weeks[0].start):weeks.length+' weeks');
  const stats=activities.map(a=>{
-  const score=a.monthly?a.total+' / '+a.goal:a.count?Math.round(100*a.wins/a.count)+'%':'…';
-  const info=a.monthly?a.unit+' this year':a.count?a.wins+' of '+a.count+' weeks met':a.goal+' '+a.unit+' per week';
+  const score=a.monthly?a.total+' / '+a.goal:a.count?Math.round(100*a.wins/a.count)+'%':quantity(a.goal,a.unit);
+  const info=a.monthly?a.unit+' this year':a.count?a.wins+' of '+a.count+' weeks met':'weekly target';
   return '<div>'+a.name+'<strong>'+score+'</strong><small>'+info+'</small></div>';
  }).join('');
  let map='<span></span>'+months.map(m=>'<span class="month" style="grid-column:span '+m.weeks.length+'">'+date(m.start,'short',false)+'</span>').join('');
  function tile(a,p,span,isMonth){
   const when=isMonth?date(p.start,'long',false):p.n+' · '+date(p.start)+' to '+date(p.end-day);
-  const count=p.value===null||!p.target||p.start>today?'':p.value+(a.monthly&&!isMonth?'':' of '+p.target)+' '+a.unit+' · ';
+  const count=p.value===null||!p.target||p.start>today?'':(a.monthly&&!isMonth?quantity(p.value,a.unit):p.value+' of '+quantity(p.target,a.unit))+' · ';
   const state=a.monthly&&!isMonth&&p.value?'Published':legend[p.state];
   const label=a.name+' · '+when+' · '+count+state;
   return '<button style="grid-column:span '+span+'" class="'+(p.start<=today&&today<p.end?'now':'')+'" aria-label="'+label+'"><i class="'+p.state+'"></i></button>';
@@ -189,7 +190,7 @@ function render(year,log,goals){
  const tables=months.map((mo,m)=>{
   const rows=activities.map(a=>{
    const p=a.periods[m],done=p.parts.filter(w=>w.end<=today&&w.value!==null);
-   const result=a.monthly?p.value+' / '+p.target:done.length?done.filter(w=>w.value>=w.target).length+' / '+done.length+' weeks':'Pending';
+   const result=a.monthly?p.state==='blank'?'Unreported':p.value+' / '+p.target:done.length?done.filter(w=>w.value>=w.target).length+' / '+done.length+' weeks':'Pending';
    const cells=a.weekly.filter(w=>w.m===m).map(w=>'<td>'+(w.value===null?'·':'<b class="'+w.state+'">'+w.value+'</b>')+'</td>').join('');
    return '<tr><th scope="row">'+a.name+'</th><td>'+(p.target?p.target+(a.monthly?' / month':' / week'):'Inactive')+'</td>'+cells+'<td>'+(!p.target||mo.start>today?'·':result)+'</td></tr>';
   }).join('');
@@ -199,7 +200,7 @@ function render(year,log,goals){
  const records=activities.map(a=>{
   const unit=a.monthly?'month':'week';
   const duration=n=>n+' '+unit+(n===1?'':'s');
-  return '<tr><th scope="row">'+a.name+'</th><td>'+duration(a.records[0])+'</td><td>'+duration(a.records[1])+'</td><td>'+a.total+' '+a.unit+'</td></tr>';
+  return '<tr><th scope="row">'+a.name+'</th><td>'+duration(a.records[0])+'</td><td>'+duration(a.records[1])+'</td><td>'+quantity(a.total,a.unit)+'</td></tr>';
  }).join('');
  $('results').innerHTML='<section class="stats">'+stats+'</section><section><h2>Week by week</h2><div class="scroll"><div class="map" style="--weeks:'+weeks.length+'">'+map+'</div></div><output id="detail">Select a square to see dates and counts.</output><div class="legend">'+key+'</div><p class="note">Green marks a week with a video. The longer bars show whether I reached my monthly goal.</p></section><section><h2>Monthly scorecards</h2>'+tables+'<p class="note">Weeks run Monday through Sunday and belong to the month of their Thursday. Only completed, reported weeks count toward consistency. Missing entries interrupt streaks.</p></section><section><h2>Personal records</h2><div class="scroll"><table><thead><tr><th>Activity</th><th>Current streak</th><th>Best streak</th><th>Total</th></tr></thead><tbody>'+records+'</tbody></table></div></section>';
  const grid=document.querySelector('.map');
