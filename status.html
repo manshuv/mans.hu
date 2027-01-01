@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Consistency Project · Manshu Verma</title>
+<meta name="description" content="My weekly record of making videos, earning Oura crowns, doing pottery and showing up for No Pain No Gain.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..800;1,6..72,400..500&display=swap">
+<link rel="stylesheet" href="assets/css/base.css">
+<style>
+.site-header,.feed{max-width:1000px}
+.feed{font-size:14px;font-variant-numeric:tabular-nums}
+section{padding:26px 0;border-bottom:1px solid var(--rule)}
+h2{font:700 26px var(--serif);margin:0 0 16px}
+select{font:inherit;color:inherit;background:white;border:1px solid var(--rule);border-radius:5px;padding:5px 9px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.lead{padding-bottom:22px}.lead .kicker,.lead__dek{margin:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:24px 12px}
+.stats strong{display:block;font:700 38px var(--serif);margin:12px 0 2px}
+small,.note,.legend,output{font-size:13px;color:var(--ink-3);line-height:1.5}
+.note{margin:12px 0 0}
+.scroll{overflow:auto;padding:4px 0}
+.map{display:grid;grid-template-columns:126px repeat(var(--weeks),minmax(14px,1fr));row-gap:10px;align-items:center;font-size:12px}
+.label,th:first-child{position:sticky;left:0;z-index:1;background:white;text-align:left;font-weight:600;padding:5px 0}
+.month{padding-left:3px;color:var(--ink-3);border-left:1px solid var(--rule)}
+button{border:none;background:none;padding:2px;cursor:pointer}
+i{display:block;border-radius:2px;height:16px;background:#e8eaed}
+.exceeded{background:#009156}.met{background:#62d84e}.partial{background:#fca822}.missed{background:#fc7786}
+.blank{background:white;border:1px solid #aaa}.zero{background:#dce4f7}
+.now i,button:hover i,button:focus-visible i{outline:1px solid var(--ink);outline-offset:1px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 17px;font-size:12px}
+.legend span{display:flex;align-items:center;gap:6px}.legend i{width:12px;height:12px}
+output{display:block;min-height:42px;padding:10px 0;color:var(--ink)}
+details{border-top:1px solid var(--rule)}
+summary{cursor:pointer;padding:15px 0;font-weight:600}
+summary span{float:right;font-weight:400;color:var(--ink-3);font-size:12px}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:13px;margin-bottom:10px}
+th,td{text-align:center;padding:10px 9px;border-bottom:1px solid var(--rule)}
+thead th{font-size:12px;color:var(--ink-3)}
+td:last-child,th:last-child{text-align:right}
+td b{display:inline-block;min-width:27px;padding:4px;border-radius:4px}
+td .exceeded{color:white}
+@media(max-width:650px){
+.stats{grid-template-columns:1fr 1fr;font-size:13px}
+.feed,.site-header{padding-inline:17px}
+.map{grid-template-columns:105px repeat(var(--weeks),26px)}
+button i{height:22px}output{min-height:62px}
+th:first-child{white-space:normal;min-width:104px}
+}
+</style>
+</head>
+<body>
+<header class="site-header"><nav><a href="index.html">Home</a><a href="about.html">About</a><a href="/status" aria-current="page">Status</a></nav></header>
+<main class="feed">
+<div class="lead">
+<div class="top"><span class="kicker" id="period">Weekly log</span><select id="year" aria-label="Reporting year" hidden></select></div>
+<h1 class="lead__title">The Consistency Project</h1>
+<p class="lead__dek">What I set out to do and how often I showed up, one week at a time.</p>
+</div>
+<p class="note" id="status" role="status">Loading the weekly log…</p>
+<div id="results"></div>
+<noscript>Enable JavaScript to read the weekly log.</noscript>
+</main>
+<footer class="site-footer">© Manshu Verma</footer>
+<script>
+'use strict';
+const feed='https://docs.google.com/spreadsheets/d/e/2PACX-1vTsMo4Ry0V7WuQMuXCDf07IKnbxJJNRPBL5CM67Tk-2lS7es3t0iDDh-XXOkSnzFOC3-7BehDtRtxmp/';
+const $=id=>document.getElementById(id);
+const day=86400000;
+const today=Date.parse(new Date().toLocaleDateString('sv-SE',{timeZone:'America/Los_Angeles'})+'T00:00Z');
+const date=(t,month='short',withDay=true)=>new Date(t).toLocaleDateString('en-US',{timeZone:'UTC',month,day:withDay?'numeric':undefined});
+const sum=xs=>xs.reduce((a,b)=>a+(b||0),0);
+const escapeText=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+function csv(text){
+ const rows=[];let row=[],field='',quoted=false;
+ for(let i=0;i<text.length;i++){
+  const c=text[i];
+  if(c==='"'){
+   if(quoted && text[i+1]==='"'){field+='"';i++}
+   else quoted=!quoted;
+  }else if(!quoted && (c===','||c==='\n')){
+   row.push(field.trim());field='';
+   if(c==='\n'){rows.push(row);row=[]}
+  }else field+=c;
+ }
+ row.push(field.trim());rows.push(row);
+ return rows.filter(r=>r[0]);
+}
+async function read(gid){
+ const response=await fetch(feed+'pub?gid='+gid+'&single=true&output=csv',{credentials:'omit',signal:AbortSignal.timeout(15000)});
+ if(!response.ok)throw Error('Feed unavailable');
+ return csv(await response.text());
+}
+function calendar(year){
+ const monday=y=>{const jan4=Date.UTC(y,0,4);return jan4-((new Date(jan4).getUTCDay()+6)%7)*day};
+ const weeks=[];
+ for(let start=monday(year);start<monday(year+1);start+=7*day){
+  const n='W'+String(weeks.length+1).padStart(2,'0');
+  weeks.push({n,key:year+n,start,end:start+7*day,m:new Date(start+3*day).getUTCMonth()});
+ }
+ return weeks;
+}
+function grade(v,t){
+ return v>t?'exceeded':v===t?'met':v>0?'partial':'missed';
+}
+function streak(periods){
+ let run=0,best=0;
+ for(const p of periods){
+  if(p.end>today)break;
+  run=p.state==='met'||p.state==='exceeded'?run+1:0;
+  best=Math.max(run,best);
+ }
+ return [run,best];
+}
+function build(year,log,goals){
+ const weeks=calendar(year);
+ const months=Array.from({length:12},(_,m)=>({
+  start:Date.UTC(year,m,1),end:Date.UTC(year,m+1,1),weeks:weeks.filter(w=>w.m===m)
+ }));
+ const [head,...rows]=log;
+ if(head[0]!=='Week'||goals[0][0]!=='Column')throw Error('Unexpected headings');
+ const data=new Map(rows.map(r=>[r[0].startsWith('W')?'2027'+r[0]:r[0],r]));
+ const settings=goals.slice(1).sort((a,b)=>a[5].localeCompare(b[5]));
+ const activities=[];
+ for(const id of new Set(settings.map(r=>r[0]))){
+  const col=head.indexOf(id);
+  const rules=settings.filter(r=>r[0]===id);
+  const rule=w=>rules.filter(r=>r[5]<=w.key).at(-1);
+  const latest=rule(weeks.at(-1));
+  if(!latest||!weeks.some(w=>rule(w)?.[4]==='Yes'))continue;
+  if(col<2||rules.some(r=>!(+r[1]>0)))throw Error('Invalid goal');
+  const monthly=latest[2]==='Monthly';
+  const name=escapeText(latest[6]||id),unit=escapeText(latest[3]);
+  const weekly=weeks.map(w=>{
+   const r=rule(w),row=data.get(w.key);
+   const active=r?.[4]==='Yes',target=active?+r[1]:0;
+   const raw=row?.[col];
+   const value=!active||w.start>today||!raw?null:Number(raw);
+   if(value!==null&&(!Number.isInteger(value)||value<0||id==='Oura'&&value>7))throw Error('Invalid count');
+   const other=id==='YouTube'&&value?Number(row[head.indexOf('Other month')]||0):0;
+   const adjacent=new Date(w.start).getUTCMonth()!==w.m?-1:1;
+   if(other&&new Date(w.start).getUTCMonth()===new Date(w.end-day).getUTCMonth()||!Number.isInteger(other)||other<0||other>value)throw Error('Invalid split');
+   const state=!active?'inactive':w.start>today?'future':value===null?'blank':monthly?(value?'met':'zero'):grade(value,target);
+   return {...w,target,value,other,adjacent,state};
+  });
+  const periods=months.map((mo,m)=>{
+   const parts=weekly.filter(w=>w.m===m&&w.target);
+   const target=parts[0]?.target||0;
+   const value=sum(parts.map(w=>w.value-w.other))+sum(weekly.filter(w=>w.m+w.adjacent===m).map(w=>w.other));
+   const missing=parts.some(w=>w.value===null);
+   const state=!target?'inactive':mo.start>today?'future':value>=target?grade(value,target):missing?'blank':today<mo.end?'open':grade(value,target);
+   return {...mo,value,target,state,parts};
+  });
+  const scored=monthly?periods:weekly;
+  const complete=scored.filter(p=>p.end<=today&&p.state!=='blank'&&p.target);
+  const wins=complete.filter(p=>p.value>=p.target).length;
+  const total=sum((monthly?periods:weekly).map(w=>w.value));
+  const current=weekly.filter(w=>w.start<=today).at(-1)||weekly.find(w=>w.target);
+  activities.push({id:escapeText(id),name,unit,monthly,weekly,periods,total,wins,count:complete.length,
+    goal:monthly?sum(periods.map(p=>p.target)):current.target,records:streak(scored)});
+ }
+ return {activities,weeks,months};
+}
+const legend={exceeded:'Exceeded',met:'Met',partial:'Partial',missed:'Missed',blank:'Unreported',future:'Upcoming',zero:'No video',open:'In progress',inactive:'Inactive'};
+function render(year,log,goals){
+ const {activities,weeks,months}=build(year,log,goals);
+ const current=weeks.find(w=>w.start<=today&&today<w.end);
+ $('period').textContent=year+' · '+(current?'Week '+Number(current.n.slice(1))+' of '+weeks.length:today<weeks[0].start?'Week 1 begins '+date(weeks[0].start):weeks.length+' weeks');
+ const stats=activities.map(a=>{
+  const score=a.monthly?a.total+' / '+a.goal:a.count?Math.round(100*a.wins/a.count)+'%':'…';
+  const info=a.monthly?a.unit+' this year':a.count?a.wins+' of '+a.count+' weeks met':a.goal+' '+a.unit+' per week';
+  return '<div>'+a.name+'<strong>'+score+'</strong><small>'+info+'</small></div>';
+ }).join('');
+ let map='<span></span>'+months.map(m=>'<span class="month" style="grid-column:span '+m.weeks.length+'">'+date(m.start,'short',false)+'</span>').join('');
+ function tile(a,p,span,isMonth){
+  const when=isMonth?date(p.start,'long',false):p.n+' · '+date(p.start)+' to '+date(p.end-day);
+  const count=p.value===null||!p.target||p.start>today?'':p.value+(a.monthly&&!isMonth?'':' of '+p.target)+' '+a.unit+' · ';
+  const state=a.monthly&&!isMonth&&p.value?'Published':legend[p.state];
+  const label=a.name+' · '+when+' · '+count+state;
+  return '<button style="grid-column:span '+span+'" class="'+(p.start<=today&&today<p.end?'now':'')+'" aria-label="'+label+'"><i class="'+p.state+'"></i></button>';
+ }
+ for(const a of activities){
+  map+='<div class="label">'+a.id+'</div>'+a.weekly.map(p=>tile(a,p,1,false)).join('');
+  if(a.monthly)map+='<div class="label">'+a.id+' monthly</div>'+a.periods.map(p=>tile(a,p,p.weeks.length,true)).join('');
+ }
+ const key=Object.entries(legend).slice(0,7).map(([k,v])=>'<span><i class="'+k+'"></i>'+v+'</span>').join('');
+ const tables=months.map((mo,m)=>{
+  const rows=activities.map(a=>{
+   const p=a.periods[m],done=p.parts.filter(w=>w.end<=today&&w.value!==null);
+   const result=a.monthly?p.value+' / '+p.target:done.length?done.filter(w=>w.value>=w.target).length+' / '+done.length+' weeks':'Pending';
+   const cells=a.weekly.filter(w=>w.m===m).map(w=>'<td>'+(w.value===null?'·':'<b class="'+w.state+'">'+w.value+'</b>')+'</td>').join('');
+   return '<tr><th scope="row">'+a.name+'</th><td>'+(p.target?p.target+(a.monthly?' / month':' / week'):'Inactive')+'</td>'+cells+'<td>'+(!p.target||mo.start>today?'·':result)+'</td></tr>';
+  }).join('');
+  const open=mo.start<=today&&today<mo.end;
+  return '<details '+(open?'open':'')+'><summary>'+date(mo.start,'long',false)+'<span>'+mo.weeks.length+' weeks</span></summary><div class="scroll"><table><thead><tr><th>Activity</th><th>Target</th>'+mo.weeks.map(w=>'<th>'+w.n+'</th>').join('')+'<th>Result</th></tr></thead><tbody>'+rows+'</tbody></table></div></details>';
+ }).join('');
+ const records=activities.map(a=>{
+  const unit=a.monthly?'month':'week';
+  const duration=n=>n+' '+unit+(n===1?'':'s');
+  return '<tr><th scope="row">'+a.name+'</th><td>'+duration(a.records[0])+'</td><td>'+duration(a.records[1])+'</td><td>'+a.total+' '+a.unit+'</td></tr>';
+ }).join('');
+ $('results').innerHTML='<section class="stats">'+stats+'</section><section><h2>Week by week</h2><div class="scroll"><div class="map" style="--weeks:'+weeks.length+'">'+map+'</div></div><output id="detail">Select a square to see dates and counts.</output><div class="legend">'+key+'</div><p class="note">Green marks a week with a video. The longer bars show whether I reached my monthly goal.</p></section><section><h2>Monthly scorecards</h2>'+tables+'<p class="note">Weeks run Monday through Sunday and belong to the month of their Thursday. Only completed, reported weeks count toward consistency. Missing entries interrupt streaks.</p></section><section><h2>Personal records</h2><div class="scroll"><table><thead><tr><th>Activity</th><th>Current streak</th><th>Best streak</th><th>Total</th></tr></thead><tbody>'+records+'</tbody></table></div></section>';
+ const grid=document.querySelector('.map');
+ for(const event of ['mouseover','focusin','click'])grid.addEventListener(event,e=>{
+  const b=e.target.closest('button');
+  if(b)$('detail').textContent=b.getAttribute('aria-label');
+ });
+ const active=grid.querySelector('.now');
+ if(active)grid.parentNode.scrollLeft=active.offsetLeft-grid.offsetLeft-grid.parentNode.clientWidth*.55;
+ const last=weeks.filter((w,i)=>activities.some(a=>a.weekly[i].value!==null)).at(-1);
+ $('status').textContent=(last?'Latest entry · '+last.n+' · '+date(last.start)+' to '+date(last.end-day):'No entries yet for '+year)+ ' · Checked '+new Date().toLocaleString('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' PT';
+}
+async function load(){
+ try{
+  const [log,goals]=await Promise.all([read(0),read(110987210)]);
+  const years=[...new Set(['2027',...log.filter(r=>/^\d{4}W\d\d$/.test(r[0])).map(r=>r[0].slice(0,4))])].sort().reverse();
+  const picker=$('year');
+  picker.replaceChildren(...years.map(y=>new Option(y,y)));
+  picker.hidden=years.length<2;
+  picker.onchange=()=>render(+picker.value,log,goals);
+  picker.onchange();
+ }catch(e){
+  console.error(e);
+  $('status').innerHTML='The weekly log could not load. <a style="text-decoration:underline" href="'+feed+'pubhtml">View the public spreadsheet</a> or <button style="text-decoration:underline" onclick="location.reload()">try again</button>.';
+ }
+}
+load();
+</script>
+</body>
+</html>
